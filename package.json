@@ -1,0 +1,13 @@
+{
+  "name": "rastreio-pro",
+  "version": "1.0.0",
+  "description": "API e SDK Oficial de Rastreamento Unificado de Encomendas (Correios SRO S10, Jadlog, Loggi, Total Express, Azul Cargo, Mercado Envios, Shopee) e Cálculo de Frete na Cloudflare Edge (<2ms).",
+  "type": "module",
+  "main": "rastreio-pro.js",
+  "scripts": {
+    "test": "node test.js",
+    "security:check": "node scripts/security-guard.js"
+  },
+  "keywords": ["rastreio", "correios", "frete", "logistica", "jadlog", "loggi", "ponte"],
+  "license": "MIT"
+}

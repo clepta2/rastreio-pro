@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rastreio &amp; Frete Pro Studio • Correios, Jadlog, Loggi, Shopee &amp; Mercado Envios • Ponte API</title>
+  <meta name="description" content="Rastreamento unificado de encomendas em tempo real (Correios SRO UPU S10, Jadlog, Loggi, Total Express, Azul Cargo, Mercado Envios) e calculadora de frete com peso cubado.">
+  <link rel="stylesheet" href="ponte-suite.css">
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('ponte.theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+  </script>
+  <script defer src="ponte-icons.js"></script>
+</head>
+<body>
+  <header class="ponte-header">
+    <div class="ponte-header-inner">
+      <div class="ponte-brand-block">
+        <a class="ponte-brand" href="https://ponte-marketplace.maputo2.workers.dev/#catalogo">
+          <svg class="ponte-brand-logo" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="10" fill="#a3e635"/><path d="M12 28V12L28 20L12 28Z" fill="#0c1715"/></svg>
+          <div class="ponte-brand-copy"><strong>ponte</strong><small>API MARKET · OZPRO</small></div>
+        </a>
+        <div class="ponte-breadcrumb">
+          <a href="https://ponte-marketplace.maputo2.workers.dev/#catalogo">Workspace</a>
+          <span>/</span>
+          <strong>Rastreio &amp; Frete Pro Studio</strong>
+        </div>
+      </div>
+      <div class="ponte-topbar-actions">
+        <span class="ponte-status-edge"><span class="ponte-status-dot"></span> Anycast &lt;2ms</span>
+        <a href="https://ponte-marketplace.maputo2.workers.dev/#catalogo" class="ponte-btn-marketplace">Marketplace</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="ponte-container">
+    <div class="ponte-hero">
+      <div class="ponte-badges-bar">
+        <span class="ponte-badge mint">● 7 Transportadoras Integradas</span>
+        <span class="ponte-badge blue">📦 Validador UPU S10 Correios</span>
+        <span class="ponte-badge amber">🚚 Calculadora de Frete &amp; Peso Cubado</span>
+      </div>
+      <h1>Rastreio &amp; Frete Pro Studio</h1>
+      <p>Rastreie objetos de Correios, Jadlog, Loggi, Total Express, Azul Cargo, Mercado Envios e Shopee Xpress em um único formato JSON padronizado e calcule fretes com cubagem ANTT/IATA.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:start;">
+      <div class="ponte-card">
+        <div class="ponte-card-title">
+          <h3>Rastreador Unificado de Encomendas</h3>
+          <span style="font-size:12px;color:var(--mint);font-family:var(--font-mono);">Auto-Detect Carrier</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <input type="text" id="codigoInput" class="ponte-input" value="AA123456785BR" style="flex:1;font-family:var(--font-mono);" placeholder="Ex: AA123456785BR, MEL9876543210, BR26119988776X" />
+          <button class="ponte-btn ponte-btn-primary" onclick="rastrear()">Rastrear</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
+          <button class="ponte-btn ponte-btn-secondary ponte-btn-sm" onclick="setCod('AA123456785BR')">Correios SEDEX</button>
+          <button class="ponte-btn ponte-btn-secondary ponte-btn-sm" onclick="setCod('MEL98765432101')">Mercado Envios</button>
+          <button class="ponte-btn ponte-btn-secondary ponte-btn-sm" onclick="setCod('BR269876543210X')">Shopee Xpress</button>
+          <button class="ponte-btn ponte-btn-secondary ponte-btn-sm" onclick="setCod('LGI9988776655')">Loggi Express</button>
+        </div>
+        <div id="timelineBox" style="display:grid;gap:10px;"></div>
+      </div>
+
+      <div class="ponte-card">
+        <div class="ponte-card-title"><h3>Payload JSON Unificado</h3></div>
+        <pre id="jsonOutput" style="background:#030712;padding:14px;border-radius:8px;color:#a5f3fc;font-family:var(--font-mono);font-size:12px;max-height:420px;overflow-y:auto;white-space:pre-wrap;"></pre>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { RastreioPro } from './rastreio-pro.js';
+
+    window.setCod = function(c) {
+      document.getElementById('codigoInput').value = c;
+      window.rastrear();
+    };
+
+    window.rastrear = function() {
+      const cod = document.getElementById('codigoInput').value.trim();
+      const res = RastreioPro.rastrearEncomenda(cod);
+      document.getElementById('jsonOutput').textContent = JSON.stringify(res, null, 2);
+
+      const tl = document.getElementById('timelineBox');
+      if (!res.ok) {
+        tl.innerHTML = `<div style="color:#ef4444;padding:12px;">${res.mensagem}</div>`;
+        return;
+      }
+      tl.innerHTML = res.eventos.map(ev => `
+        <div style="background:var(--paper-elevated);padding:12px;border-radius:8px;border-left:3px solid var(--mint);">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+            <strong>${ev.status}</strong>
+            <span>${ev.dataHora}</span>
+          </div>
+          <div style="font-size:13.5px;font-weight:700;color:var(--ink);margin:4px 0;">${ev.titulo}</div>
+          <div style="font-size:12px;color:var(--muted);">${ev.local || ev.origem || ''}</div>
+        </div>
+      `).join('');
+    };
+
+    window.rastrear();
+  </script>
+</body>
+</html>
