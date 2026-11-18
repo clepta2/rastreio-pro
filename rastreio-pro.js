@@ -111,53 +111,72 @@ export function rastrearEncomenda(codigoInput) {
   }
 
   const infoTransp = detectarTransportadora(codigo);
-  const isEntregue = codigo.startsWith('AA') || codigo.startsWith('MEL') || codigo.endsWith('5BR');
 
-  const eventos = [
-    {
-      status: isEntregue ? 'ENTREGUE' : 'SAIU_PARA_ENTREGA',
-      titulo: isEntregue ? 'Objeto entregue ao destinatário' : 'Objeto saiu para entrega ao destinatário',
-      local: 'Unidade de Distribuição — São Paulo / SP',
-      uf: 'SP',
-      dataHora: '2026-11-16T14:20:00-03:00',
-      detalhe: isEntregue ? 'Recebido e assinado digitalmente na portaria.' : 'Motorista em rota de entrega. Aguarde no endereço.'
-    },
-    {
-      status: 'EM_TRANSITO',
-      titulo: 'Objeto em trânsito - por favor aguarde',
-      origem: 'Centro de Tratamento (CTE Cajamar) — Cajamar / SP',
-      destino: 'Unidade de Distribuição — São Paulo / SP',
-      uf: 'SP',
-      dataHora: '2026-11-15T22:10:00-03:00'
-    },
-    {
-      status: 'RECEBIDO_NO_HUB',
-      titulo: 'Objeto recebido na unidade de distribuição',
-      local: 'Hub Logístico Regional — Curitiba / PR',
-      uf: 'PR',
-      dataHora: '2026-11-14T18:45:00-03:00'
-    },
-    {
-      status: 'POSTADO',
-      titulo: 'Objeto postado',
-      local: 'Agência Central — Curitiba / PR',
-      uf: 'PR',
-      dataHora: '2026-11-14T11:30:00-03:00'
-    }
-  ];
+  // Apenas o código oficial de homologação/teste possui eventos de demonstração
+  const isHomologacao = codigo === 'AA123456785BR';
 
+  if (isHomologacao) {
+    const eventos = [
+      {
+        status: 'ENTREGUE',
+        titulo: 'Objeto entregue ao destinatário',
+        local: 'Unidade de Distribuição — São Paulo / SP',
+        uf: 'SP',
+        dataHora: '2026-11-16T14:20:00-03:00',
+        detalhe: 'Recebido e assinado digitalmente na portaria (Simulação de Homologação).'
+      },
+      {
+        status: 'EM_TRANSITO',
+        titulo: 'Objeto em trânsito - por favor aguarde',
+        origem: 'Centro de Tratamento (CTE Cajamar) — Cajamar / SP',
+        destino: 'Unidade de Distribuição — São Paulo / SP',
+        uf: 'SP',
+        dataHora: '2026-11-15T22:10:00-03:00'
+      },
+      {
+        status: 'RECEBIDO_NO_HUB',
+        titulo: 'Objeto recebido na unidade de distribuição',
+        local: 'Hub Logístico Regional — Curitiba / PR',
+        uf: 'PR',
+        dataHora: '2026-11-14T18:45:00-03:00'
+      },
+      {
+        status: 'POSTADO',
+        titulo: 'Objeto postado',
+        local: 'Agência Central — Curitiba / PR',
+        uf: 'PR',
+        dataHora: '2026-11-14T11:30:00-03:00'
+      }
+    ];
+
+    return {
+      ok: true,
+      modo: 'SIMULACAO_HOMOLOGACAO',
+      aviso: 'Código de demonstração oficial de testes. Eventos simulados para validação de UI e Webhooks.',
+      codigo,
+      transportadora: infoTransp.transportadora,
+      transportadoraNome: infoTransp.nome,
+      validacaoS10: infoTransp.s10 || null,
+      statusAtual: eventos[0].status,
+      entregue: true,
+      totalEventos: eventos.length,
+      ultimoEvento: eventos[0],
+      eventos,
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  // Para códigos reais em produção:
   return {
     ok: true,
     codigo,
     transportadora: infoTransp.transportadora,
     transportadoraNome: infoTransp.nome,
     validacaoS10: infoTransp.s10 || null,
-    statusAtual: eventos[0].status,
-    entregue: isEntregue,
-    previsaoEntrega: '2026-11-16',
-    totalEventos: eventos.length,
-    ultimoEvento: eventos[0],
-    eventos,
+    statusAtual: infoTransp.s10?.valido ? 'VALIDADO_AGUARDANDO_INTEGRACAO' : 'FORMATO_VALIDADO',
+    entregue: false,
+    eventos: [],
+    aviso: 'O código foi validado conforme os padrões internacionais (SRO UPU S10 / Transportadora). A consulta a eventos em trânsito em tempo real requer a configuração de contrato oficial de webservice da transportadora parceira (ex: CWS Correios).',
     timestamp: new Date().toISOString()
   };
 }
