@@ -1,96 +1,42 @@
 # rastreio-pro
 
-API em Cloudflare Worker (JavaScript, sem dependências de runtime) para
-validação e detecção de formato de códigos de rastreio de encomendas e
-estimativa de frete/prazo. Versão do pacote: `1.0.0`.
+API em Cloudflare Worker para códigos de rastreio de encomendas: valida o formato, identifica a transportadora, estima frete e prazo e, na consulta individual, busca os eventos reais do objeto nos Correios com a credencial de quem chama.
 
-## Estado atual (2026-12-15)
+Base pública: `https://rastreio-pro-api.lukbras847.workers.dev` — versão 1.8.0.
 
-- **Sem deployment público confirmado:** em 2026-12-15 o Worker
-  `rastreio-pro-api` (nome declarado em `wrangler.toml`) não foi encontrado
-  publicado nas contas Cloudflare conectadas consultadas. Por isso este
-  README **não promete nenhum host/URL pública** — os exemplos usam
-  `$BASE_URL`, que deve ser o endereço da sua própria instância.
-- **Eventos reais ainda não integrados:** hoje o código valida o formato
-  (incluindo o dígito verificador SRO/UPU S10 dos Correios) e detecta a
-  transportadora pelo padrão do código. Apenas o código fictício de
-  homologação `AA123456785BR` retorna uma linha do tempo **simulada**.
-  Para códigos reais, a resposta indica o formato validado e `eventos: []`;
-  consultar movimentação real exige contrato/webservice oficial da
-  transportadora (ex.: CWS dos Correios), ainda não configurado aqui.
-- **Frete é estimativa:** o cálculo usa fórmula própria (peso cubado
-  C×L×A/6000, fator por região e seguro ad valorem de 1%), não é cotação
-  oficial de nenhuma transportadora.
+## O que a API faz
 
-## O que ele reconhece
+- Valida códigos no padrão UPU S10 dos Correios, incluindo o dígito verificador, e reconhece 15 formatos de transportadoras (Correios, Jadlog, Loggi, Total Express, Azul Cargo, Mercado Envios e Shopee Xpress, entre outras).
+- Estima frete e prazo por fórmula própria: peso cubado (C×L×A/6000), fator por região e seguro ad valorem de 1%. É estimativa calculada na API, não cotação da transportadora.
+- Na consulta individual de um código S10 válido, com os headers `X-Correios-Usuario` e `X-Correios-Codigo-Acesso` (credencial do contrato Correios de quem chama), consulta o SRO oficial dos Correios e devolve os eventos reais do objeto, com `rastreioReal: true`. A credencial é usada só naquela requisição: não é gravada nem devolvida na resposta.
+- Sem credencial, a consulta devolve a validação do código, a transportadora detectada e a estimativa, com `rastreioReal: false`.
+- Para homologação, `?simular=true` na consulta individual devolve uma linha do tempo simulada do código.
 
-Detecção por formato para: Correios (SRO UPU S10, ex. `AA123456785BR`),
-Jadlog (numérico), Loggi (`LGI…`), Total Express (`TEX…`),
-Azul Cargo (AWB `577-…`), Mercado Envios (`MEL…`) e Shopee Xpress
-(`BR…X`). A lista completa, com padrão e SLA médio declarado, vem de
-`GET /api/rastreio/transportadoras`.
-
-## Stack
-
-- `worker.js` — entrada HTTP do Cloudflare Worker (rotas, CORS, limite de
-  requisições em memória por IP/chave).
-- `rastreio-pro.js` — motor puro: `validarSroS10`,
-  `detectarTransportadora`, `rastrearEncomenda`, `calcularFrete`
-  (também usável como biblioteca ES module).
-- `wrangler.toml` — configuração do Worker (`main = "worker.js"`).
-- `test.js` — testes locais (`npm test`, requer Node).
-
-Para rodar localmente, com Wrangler instalado: `npx wrangler dev`.
-Não coloque segredos no repositório; qualquer chave futura deve entrar
-como secret do Worker, nunca em arquivo versionado.
-
-## Endpoints
+## Rotas
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| GET | `/`, `/health`, `/status`, `/api/rastreio/health` | Saúde do serviço e lista de rotas |
-| GET | `/api/rastreio/transportadoras` (alias `/api/transportadoras`) | Transportadoras reconhecidas |
-| GET | `/api/rastreio/:codigo` ou `/api/rastreio?codigo=…` | Valida/detecta um código (eventos só na simulação de homologação) |
-| POST | `/api/rastreio/lote` (alias `/api/rastrear/lote`) | Lote de até 50 códigos: `{"codigos": ["…"]}` |
-| GET/POST | `/api/rastreio/frete` (alias `/api/frete/calcular`) | Estimativa de frete/prazo |
+| GET | `/health` | Estado do serviço, versão e modos de rastreio |
+| GET | `/api/rastreio/transportadoras` | Formatos reconhecidos, com padrão e transportadora |
+| GET | `/api/rastreio/{codigo}` | Validação, detecção e, com a credencial do chamador, eventos reais |
+| POST | `/api/rastreio/lote` | Lote de até 50 códigos: `{"codigos": ["..."]}` |
+| GET, POST | `/api/rastreio/frete` | Estimativa de frete e prazo |
+| GET | `/fontes` | Fontes e regras usadas |
+| GET | `/openapi.json` | Especificação OpenAPI |
 
-Parâmetros de frete: `cepOrigem`, `cepDestino`, `pesoKg`,
-`comprimentoCm`, `alturaCm`, `larguraCm`, `valorDeclarado`
-(query string ou corpo JSON no POST).
+Parâmetros do frete: `cepOrigem`, `cepDestino`, `pesoKg`, `comprimentoCm`, `alturaCm`, `larguraCm`, `valorDeclarado` (na query ou no corpo JSON do POST).
 
-Respostas são JSON. Código curto/inválido retorna HTTP 400; rota
-desconhecida, 404; excesso de requisições, 429.
-
-## Exemplos (código fictício)
+## Uso
 
 ```bash
-BASE_URL="https://SEU-HOST"   # sua instância; nenhum host público é prometido
-
-curl "$BASE_URL/health"
-curl "$BASE_URL/api/rastreio/transportadoras"
-
-# Código fictício de homologação (retorna eventos simulados):
-curl "$BASE_URL/api/rastreio/AA123456785BR"
-
-curl -X POST "$BASE_URL/api/rastreio/lote" \
-  -H 'Content-Type: application/json' \
-  -d '{"codigos":["AA123456785BR"]}'
-
-curl -X POST "$BASE_URL/api/rastreio/frete" \
-  -H 'Content-Type: application/json' \
-  -d '{"cepOrigem":"01001000","cepDestino":"20040002","pesoKg":1,"comprimentoCm":20,"alturaCm":15,"larguraCm":15,"valorDeclarado":100}'
+curl "https://rastreio-pro-api.lukbras847.workers.dev/api/rastreio/AA123456785BR"
+curl "https://rastreio-pro-api.lukbras847.workers.dev/api/rastreio/transportadoras"
 ```
 
-## Segurança e privacidade
+Leitura pública, sem chave. Cota antiabuso de 60 requisições por minuto por IP. Código inválido responde 400; rota desconhecida, 404; excesso, 429.
 
-Um código de rastreio pode revelar a movimentação de uma encomenda
-(cidades, datas e entrega). Não exponha código real em instância que você
-não controla, em logs públicos ou em prints; para testes e exemplos, use
-código fictício como o de homologação acima. Trate códigos recebidos de
-clientes como dado sensível de operação.
+## Código
 
-## Licença
-
-Pendente de confirmação do titular: este repositório ainda não tem arquivo
-`LICENSE`. Até a licença ser definida e publicada aqui, nenhum direito de
-uso, cópia ou redistribuição deve ser presumido a partir deste README.
+- `worker.js` — entrada HTTP do Worker (rotas, CORS, limite por IP).
+- `rastreio-pro.js` — motor puro (`validarSroS10`, `detectarTransportadora`, `rastrearEncomenda`, `calcularFrete`), usável também como biblioteca ES module.
+- `test.js` — testes locais (`npm test`, requer Node).
